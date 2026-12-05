@@ -309,6 +309,21 @@ where `account` is the account record on success.
 
 Payload `{ flowId }` → `{}`.
 
+### `oauth/complete`
+
+Payload `{ flowId, callbackUrl }`.
+
+Finishes a pending sign-in from the address the browser was redirected to,
+for when the loopback callback cannot be reached — DSH runs on a headless
+server, or the browser is on another computer, so `http://localhost:<port>`
+does not answer there. The user copies that address from the browser bar and
+pastes it. The host applies the same checks as the loopback server: the path
+must be `/oauth/google/callback`, `state` must match the flow, and the flow
+is single use. A wrong or reused address is refused with `invalid-input`
+and leaves the flow pending.
+
+Returns the `oauth/status` payload of the flow.
+
 ### `accounts/add-service`
 
 Payload `{ name, keyJson, subject? }`.
