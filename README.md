@@ -221,3 +221,7 @@ standard library.
 ## Licence
 
 MIT — see [LICENSE](LICENSE).
+
+---
+
+Built by [Bold and Digital](https://boldandigital.com) and [HostSalt](https://hostsalt.com). If you like this project, please give it a star on GitHub.
