@@ -72,7 +72,7 @@ person, are written down in [MARKETPLACES.md](MARKETPLACES.md).
 | | |
 |---|---|
 | **DSH version** | `>=0.2.2-rc.3` (`engines.dsh` in `package.json`). Node `>=22`. |
-| **Platforms** | macOS, Linux and Windows. The OAuth flow signs in through a loopback URL on `http://localhost`, so the browser and the harness run on the same machine. |
+| **Platforms** | macOS, Linux and Windows. The OAuth flow signs in through a loopback URL on `http://localhost`. When the browser runs on another machine than the harness (a headless server, a remote desktop), that page cannot load: copy its address from the browser bar and paste it under **Browser shows “This site can’t be reached”?** in the sign-in dialog to finish. |
 | **Licence** | MIT. |
 | **External service** | The Google Drive API, and Google Cloud Console only when you choose to create a service-account key there yourself. |
 | **Permissions** | The plugin reads and writes the Drive of the accounts you connect, and downloads a file only when you ask for it. It never reads a file outside the connected account. |

@@ -155,6 +155,69 @@ await run.test('signing in again with a different Google account is refused', as
 });
 
 
+await run.test('a pasted callback address finishes the sign-in when localhost is unreachable', async () => {
+	const host = await boot();
+	const file = paths(host.storeDir);
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = async (input) => {
+		const url = String(input);
+		if (url.includes('oauth2.googleapis.com/token')) {
+			return new Response(JSON.stringify({ access_token: 'access', refresh_token: 'refresh' }), {
+				status: 200,
+				headers: { 'content-type': 'application/json' },
+			});
+		}
+		if (url.includes('openidconnect.googleapis.com')) {
+			return new Response(JSON.stringify({ email: 'pasted@example.com' }), {
+				status: 200,
+				headers: { 'content-type': 'application/json' },
+			});
+		}
+		return realFetch(input);
+	};
+	try {
+		const started = await call(host.routes, 'oauth/start', {
+			name: 'pasted',
+			clientId: 'client-id',
+			clientSecret: 'client-secret',
+		});
+		assert.equal(started.ok, true, JSON.stringify(started.error));
+		const flowId = started.value.flowId;
+		const authorisation = new URL(started.value.authUrl);
+		const callback = new URL(authorisation.searchParams.get('redirect_uri'));
+		callback.searchParams.set('state', authorisation.searchParams.get('state'));
+		callback.searchParams.set('code', 'pasted-code');
+
+		/* Something that is not the callback is refused and the flow stays open. */
+		const wrongPath = await call(host.routes, 'oauth/complete', {
+			flowId,
+			callbackUrl: 'http://localhost:1/elsewhere?state=x&code=y',
+		});
+		assert.equal(wrongPath.ok, false, 'an address that is not the callback was accepted');
+
+		/* A forged state is refused and the flow stays open. */
+		const forged = new URL(callback.href);
+		forged.searchParams.set('state', 'forged');
+		const refused = await call(host.routes, 'oauth/complete', { flowId, callbackUrl: forged.href });
+		assert.equal(refused.ok, false, 'a forged state was accepted');
+		const still = await call(host.routes, 'oauth/status', { flowId });
+		assert.equal(still.value.status, 'pending', 'a refused address closed the flow');
+
+		/* The real address finishes it, with surrounding whitespace from the copy. */
+		const done = await call(host.routes, 'oauth/complete', { flowId, callbackUrl: `  ${callback.href}\n` });
+		assert.equal(done.ok, true, JSON.stringify(done.error));
+		assert.equal(done.value.status, 'authorized', JSON.stringify(done.value));
+		const stored = JSON.parse(await readFile(file.meta('pasted'), 'utf8'));
+		assert.equal(stored.email, 'pasted@example.com');
+
+		/* The address is single use. */
+		const again = await call(host.routes, 'oauth/complete', { flowId, callbackUrl: callback.href });
+		assert.ok(again.ok === false || again.value.status !== 'pending', 'the address was used twice');
+	} finally {
+		globalThis.fetch = realFetch;
+	}
+});
+
 /**
  * Finish a sign-in the way the browser would.
  *
